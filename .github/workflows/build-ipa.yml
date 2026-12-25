@@ -1,0 +1,49 @@
+name: Build NBWeather IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26
+        run: |
+          for p in /Applications/Xcode_26.6.app /Applications/Xcode_26.5.app /Applications/Xcode_26.4.1.app /Applications/Xcode_26.4.app /Applications/Xcode_26.3.app /Applications/Xcode_26.2.app /Applications/Xcode_26.1.1.app /Applications/Xcode_26.0.1.app; do
+            if [ -d "$p" ]; then sudo xcode-select -s "$p/Contents/Developer"; break; fi
+          done
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+
+      - name: Build unsigned IPA
+        run: bash Scripts/build_unsigned_ipa.sh
+
+      - name: Upload build log always
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nbweather-build-log-${{ matrix.runner }}
+          path: build/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 2
+
+      - name: Upload IPA artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NBWeather-IPA-${{ matrix.runner }}
+          path: NBWeather.ipa
+          retention-days: 2
